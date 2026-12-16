@@ -1,0 +1,182 @@
+1. Create a measure to calculate total sales FactInternetSales[SalesAmount].
+TotalSales = 
+SUM(FactInternetSales[SalesAmount])
+
+2. Create a calculated column in DimDate to extract the Month Name.
+MonthName = 
+FORMAT(
+    DimDate[FullDateAlternateKey], 
+    "MMMM"
+)
+
+3. Write a measure to count distinct customers from FactInternetSales[CustomerKey].
+DistinctCustomers = 
+DISTINCTCOUNT(FactInternetSales[CustomerKey])
+
+4. Create a measure to calculate Total Sales for the current year using DAX time intelligence.
+TotalSalesCurrentYear = 
+TOTALYTD(
+    [TotalSales],
+    DimDate[FullDateAlternateKey]
+)
+
+5. Write a measure to calculate Total Sales using SAMEPERIODLASTYEAR on FactInternetSales[OrderDate].
+TotalSalesSPLY = 
+CALCULATE(
+    [TotalSales],
+    SAMEPERIODLASTYEAR(FactInternetSales[OrderDate])
+)
+
+6. Create a Running Total of Internet Sales based on OrderDate.
+RunningTotalSales = 
+CALCULATE(
+    [TotalSales],
+    FILTER(
+        ALL(DimDate[FullDateAlternateKey]),
+        DimDate[FullDateAlternateKey] <= MAX(DimDate[FullDateAlternateKey])
+    )
+)
+with relationship as orderDate
+
+7. Calculate the difference between Current Year Sales and Last Year Sales.
+CYsales = CALCULATE(
+    [TotalSales], DATESYTD(DimDate[FullDateAlternateKey])
+)
+LYsales = CALCULATE(
+    [TotalSales], SAMEPERIODLASTYEAR(DATESYTD(DimDate[FullDateAlternateKey]))
+)
+DiffCYandLYsales = CYsales - LYsales
+
+8. Create a % Growth measure = (CY Sales - LY Sales) / LY Sales.
+%growthSales = DIVIDE([CYsales] - [LYsales], [LYsales], 0)
+
+9. Create a KPI measure categorizing performance as High/Medium/Low based on Internet Sales.
+Performance = 
+SWITCH(
+    TRUE(),
+    [TotalSales] >= 10000000, "High",
+    [TotalSales] >= 10000, "Medium",
+    "Low"
+)
+
+10. Write a measure to filter Sales for the 'United States' only using CALCULATE and related tables.
+USsales = 
+CALCULATE(
+    [TotalSales],
+    DimSalesTerritory[SalesTerritoryCountry] = "United States"
+)
+
+11. Use RANKX to find the ranking of products based on Total Internet Sales.
+productRankFromSales = 
+RANKX(
+    ALL(DimProduct[EnglishProductName]),
+    [TotalSales],
+    ,
+    DESC,
+    Dense
+)
+
+12. Create a measure calculating Average Sales per Day using FactInternetSales[OrderDate].
+AvgSalesPerDay = 
+DIVIDE(
+    [TotalSales],
+    DISTINCTCOUNT(FactInternetSales[OrderDate])
+)
+
+13. Write DAX measures for MTD, QTD, and YTD Sales for Internet Sales.
+MTD = 
+TOTALMTD(
+    [TotalSales],
+    DimDate[FullDateAlternateKey]
+)
+QTD = 
+TOTALQTD(
+    [TotalSales],
+    DimDate[FullDateAlternateKey]
+)
+YTD = 
+TOTALYTD(
+    [TotalSales],
+    DimDate[FullDateAlternateKey]
+)
+
+14. Create a measure to calculate variance between Sales and Target (use a static target value).
+Variance = 
+DIVIDE(
+    [TotalSales] - 1000000, 1000000
+)
+
+15. Use USERELATIONSHIP to activate relationship between FactInternetSales[OrderDate] and DimDate[FullDateAlternateKey].
+activateRelationship = 
+CALCULATE(
+    COUNT(FactInternetSales[OrderDateKey]),
+    USERELATIONSHIP(FactInternetSales[OrderDateKey], DimDate[DateKey])
+)
+
+16. Count number of customers whose total purchase amount exceeds $2,000.
+BigCustomers = 
+COUNTROWS(
+    FILTER(
+        VALUES(FactInternetSales[CustomerKey]),
+        [TotalSales] > 2000
+    )
+)
+
+17. Create a dynamic measure that switches between Sales, Profit, and Order Quantity based on a slicer from a disconnected table.
+MetricSelector = 
+DATATABLE(
+    "Metric", STRING,
+    {
+        {"Sales"},
+        {"Profit"},
+        {"Quantity"}
+    }
+)
+DynamicMetric = 
+SWITCH(
+    TRUE(),
+    SELECTEDVALUE(MetricSelector[Metric]) = "Sales",
+        [TotalSales],
+
+    SELECTEDVALUE(MetricSelector[Metric]) = "Profit",
+        [TotalProfit],
+
+    SELECTEDVALUE(MetricSelector[Metric]) = "Quantity",
+        [TotalQuantity]
+)
+
+18. Write a measure to return sales from the Top 5 products based on Total Sales.
+Top5sales = 
+CALCULATE(
+    [TotalSales],
+    FILTER(
+        VALUES(DimProduct[EnglishProductName]), 
+        IF(
+            RANKX(
+                ALL(DimProduct[EnglishProductName]), 
+                [TotalSales],
+                ,
+                DESC
+            ) <= 5, 
+            [TotalSales], 
+            BLANK()
+        )
+    )
+)
+
+19. Create a measure using SUMX to calculate total revenue = Quantity * SalesAmount across rows.
+TotalRevenue = 
+SUMX(
+    FactInternetSales,
+    FactInternetSales[OrderQuantity] * FactInternetSales[SalesAmount]
+)
+
+20. Write a measure that calculates Internet Sales only for customers from 'Bike' product category using CROSSFILTER or FILTER functions.
+BikeSales = 
+CALCULATE(
+    [TotalSales],
+    FILTER(
+        DimProductCategory,
+        DimProductCategory[EnglishProductCategoryName] = "Bikes"
+    )
+)
